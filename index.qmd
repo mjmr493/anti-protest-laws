@@ -1,0 +1,556 @@
+---
+title: "Republicans Are Restricting How Americans Dissent"   # browser tab; the page header is below
+author: "MJ Ruff"
+format:
+  closeread-html:
+    css: article.css
+    anchor-sections: false      # no link icons next to headings
+    cr-style:
+      section-background-color: "#FFFFFF"
+      narrative-background-color-sidebar: "#FFFFFF"
+      narrative-text-color-sidebar: "#1E1E24"
+      narrative-font-family: "'Source Sans 3', Arial, sans-serif"
+execute:
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    dev: ragg_png     # uses the fonts registered in theme_project.R
+    dpi: 200
+---
+
+```{r setup}
+#| include: false
+library(tidyverse)
+library(sf)
+library(scales)
+source("theme_project.R")   # copy
+
+a <- readRDS("article_data.rds")   # built by prep_article_data.R
+num <- a$numbers
+s_all <- a$states_all
+yr <- a$yearly
+peak <- yr %>% slice_max(events, n = 1)
+
+map_df <- a$shapes %>%
+  left_join(s_all, by = "state") %>%
+  mutate(rate_cat = cut(rate, a$rate_breaks, labels = a$rate_levels, right = FALSE))
+
+law_dots <- a$shapes %>%
+  mutate(geometry = st_point_on_surface(geometry)) %>%
+  left_join(s_all, by = "state") %>%
+  filter(laws > 0) %>%
+  arrange(desc(laws))
+
+theme_map <- function() {
+  theme_project() +
+    theme(axis.text = element_blank(), axis.title = element_blank(),
+          panel.grid = element_blank(), panel.grid.major.y = element_blank())
+}
+```
+
+<!-- DRAFT TEXT: every sentence below is a placeholder written from your Rmd's
+     explanatory note. Rewrite it in your own voice. The inline R numbers update
+     automatically from article_data.rds. -->
+
+::: {.article-header}
+# Republicans Are Restricting How Americans Dissent
+
+[Anti-Protest laws follow party lines, not where protests are actually happening.]{.deck}
+
+[By **MJ Ruff** · Updated `r format(Sys.Date(), "%B %e, %Y") %>% str_squish()`]{.byline}
+:::
+
+::: {.lede}
+The Crowd Counting Consortium has documented more than `r comma(sum(yr$events))` in-person U.S. protests since 2017. At the same time, `r num$n_law_states` states enacted `r num$n_enacted` laws that the International Center for Not-for-Profit Law (ICNL) tracks as restricting the right to protest.
+
+You might expect that these laws would show up where rate of protest are highest, but that is mostly not the case.
+:::
+
+## Protests and Lawmaking
+
+:::::{.cr-section}
+
+Protests in the United States has grown in waves with the 2020 racial justice protests pushing counts to a record breaking high. Documented protest counts has stayed above this level since. `r peak$year` saw the most activity with `r comma(peak$events)` events. @cr-trend
+
+Lawmakers responded respond to this rise in public dissent by introducing legislation to restrict freedom of assembly. Anti-protest bills have been enacted every year, the most being in 2021, the year after the 2020 protests. @cr-laws
+
+:::{#cr-trend}
+```{r}
+#| fig-width: 7
+#| fig-height: 4.5
+ggplot(yr, aes(factor(year), events)) +
+  geom_col(fill = pp_colors[["mobilize"]], width = 0.7) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.05))) +
+  labs(title = "In-person protest events recorded each year",
+       x = NULL, y = NULL, caption = "Source: Crowd Counting Consortium") +
+  theme_project()
+```
+:::
+
+:::{#cr-laws}
+```{r}
+#| fig-width: 7
+#| fig-height: 4.5
+a$laws_yearly %>%
+  filter(year <= 2025) %>%
+  ggplot(aes(factor(year), laws)) +
+  geom_col(fill = pp_colors[["state_action"]], width = 0.7) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05)), breaks = pretty_breaks()) +
+  labs(title = "State anti-protest laws enacted each year",
+       x = NULL, y = NULL, caption = "Source: ICNL US Protest Law Tracker") +
+  theme_project()
+```
+:::
+
+:::::
+
+## Where the People Protest
+
+:::::{.cr-section}
+
+Counting events per 100,000 residents per year shows where protest events are most prevalent. @cr-map
+
+The highest rates are in New England and the Pacific Northwest, and the lowest are across the South. DC as a higher rate than any state at `r round(s_all$rate[s_all$state == "DC"])` events per 100,000 residents a year. @cr-map
+
+How does protest activity align with the laws? Each orange circle is a state that enacted at least one anti-protest law with size denoting number of laws. @cr-maplaws
+
+Most of the circles correspond with the lightest states, where protest events are less common `r sum(law_dots$rate < 8)` of the `r nrow(law_dots)` states with a law are in the two lightest shades. @cr-maplaws
+
+:::{#cr-map}
+```{r}
+#| fig-width: 8
+#| fig-height: 5.5
+ggplot(map_df) +
+  geom_sf(aes(fill = rate_cat), color = pp_colors[["ink_soft"]], linewidth = 0.2) +
+  scale_fill_manual(values = a$rate_colors, name = "Events per 100k residents per year") +
+  guides(fill = guide_legend(title.position = "top", nrow = 1)) +
+  labs(title = "Protest rate, 2017 to May 2026") +
+  theme_map()
+```
+:::
+
+:::{#cr-maplaws}
+```{r}
+#| fig-width: 8
+#| fig-height: 5.5
+ggplot(map_df) +
+  geom_sf(aes(fill = rate_cat), color = pp_colors[["ink_soft"]], linewidth = 0.2) +
+  geom_sf(data = law_dots, aes(size = laws), shape = 21,
+          fill = pp_colors[["state_action"]], color = "white", stroke = 0.3) +
+  scale_fill_manual(values = a$rate_colors, guide = "none") +
+  scale_size_area(max_size = 9, breaks = c(1, 3, 5, 7), name = "Anti-protest laws enacted") +
+  labs(title = "Protest rate and anti-protest laws") +
+  theme_map()
+```
+:::
+
+:::::
+
+## Does the pattern hold year to year?
+
+:::::{.cr-section}
+
+Across all years combined, states with a law had `r one <- function(x) sprintf("%.1f", x); one(a$medians$with[a$medians$key == "all"])` protest events per 100,000 residents a year. States without one had `r one(a$medians$without[a$medians$key == "all"])`. @cr-medians
+
+This holds for individual years from 2017 to 2025 and in the most recent 12 months. @cr-medians
+
+
+:::{#cr-medians}
+```{r}
+#| fig-width: 7
+#| fig-height: 5.5
+med_long <- a$medians %>%
+  mutate(label = if_else(key == "all", "All years", if_else(key == "last12", "Last 12 months", label)),
+         label = fct_rev(fct_inorder(label))) %>%
+  pivot_longer(c(with, without), names_to = "group", values_to = "rate") %>%
+  mutate(group = recode(group, with = "States with a law", without = "States without one"))
+
+ggplot(med_long, aes(rate, label)) +
+  geom_line(aes(group = label), color = pp_colors[["rule_gray"]], linewidth = 1.5) +
+  geom_point(aes(color = group), size = 3.5) +
+  scale_color_manual(values = c("States with a law" = pp_colors[["state_action"]],
+                                "States without one" = pp_colors[["mobilize"]]), name = NULL) +
+  labs(title = "Median state protest rate",
+       subtitle = "Events per 100k residents per year", x = NULL, y = NULL) +
+  theme_project() +
+  theme(panel.grid.major.x = element_line(colour = pp_colors[["rule_gray"]], linewidth = 0.3),
+        panel.grid.major.y = element_blank())
+```
+:::
+
+:::::
+
+## Who passes the laws?
+
+```{r party-data}
+#| include: false
+library(patchwork)   # side-by-side waffles (also used for Minnesota)
+ps <- a$party_summary
+pl <- a$party_laws
+base_leg  <- ps$baseline_legislature
+pct_r_leg <- round(100 * base_leg$share[base_leg$legislature == "Republican"])
+n_laws    <- nrow(pl)
+n_r_leg   <- sum(pl$legislature == "Republican")
+n_r_tri   <- sum(pl$trifecta == "Republican trifecta")
+n_d_gov   <- sum(pl$legislature == "Republican" & pl$governor == "D")
+rate      <- ps$enact_rate_by_legislature
+pct_rate  <- function(p) round(rate$pct_enacted[rate$legislature == p])
+or_law    <- pl %>% filter(legislature != "Republican")
+```
+
+:::::{.cr-section}
+
+Who passes these laws? Since 2017, Republicans have controlled about `r pct_r_leg`% of state legislatures in a given year. @cr-party
+
+But `r n_r_leg` of the `r n_laws` anti-protesting laws were passed by Republican legislatures. `r n_r_tri` were signed under a Republican trifecta where the party also holding the governor's office. @cr-party
+
+Democratic governors did not always stop them: `r n_d_gov` laws passed a Republican legislature and became law under a Democratic governor. @cr-party
+
+:::{#cr-party}
+```{r}
+#| fig-width: 10
+#| fig-height: 5.2
+# Same layout and helpers as the Minnesota waffle below
+waffle_grid <- function(n, ncol) {
+  tibble(idx = seq_len(n) - 1,
+         x   = idx %% ncol,
+         y   = (ceiling(n / ncol) - 1) - idx %/% ncol)
+}
+
+theme_waffle <- theme_project() +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        panel.grid = element_blank(), panel.grid.major.y = element_blank(),
+        plot.title = element_text(size = pp_type$subtitle, face = "bold"),
+        plot.subtitle = element_text(size = pp_type$axis, margin = margin(b = 8)))
+
+leg_colors <- c("Republican"           = pp_party[["Republican"]],
+                "Democratic"           = pp_party[["Democrat"]],
+                "Split or nonpartisan" = pp_colors[["context_gray"]])
+light <- function(col) colorspace::lighten(col, 0.65)   # same tint as pp_party_light
+
+# Left: share of state-years by legislature control, 1 square = 1%
+leg_share <- base_leg %>%
+  mutate(group = if_else(legislature %in% c("Republican", "Democratic"), legislature,
+                         "Split or nonpartisan")) %>%
+  group_by(group) %>%
+  summarise(n = sum(n), .groups = "drop") %>%
+  mutate(group   = factor(group, levels = names(leg_colors)),
+         share   = n / sum(n),
+         squares = floor(share * 100),
+         rem     = share * 100 - squares) %>%
+  arrange(desc(rem)) %>%
+  mutate(squares = squares + (row_number() <= 100 - sum(squares))) %>%
+  arrange(group)
+
+leg_tiles <- waffle_grid(100, 10) %>%
+  mutate(group = rep(leg_share$group, leg_share$squares))
+
+leg_labels <- leg_tiles %>%
+  group_by(group) %>%
+  summarise(y = mean(y)) %>%
+  left_join(leg_share, by = "group") %>%
+  mutate(pct   = sprintf("%d%% %s", squares, group),
+         count = sprintf("%d state-years", n))
+
+p_leg <- ggplot(leg_tiles, aes(x, y)) +
+  geom_tile(aes(fill = group), width = 0.9, height = 0.9) +
+  # Direct labels in the series color replace a legend
+  geom_text(data = leg_labels, aes(x = 10.1, y = y + 0.25, label = pct, colour = group),
+            hjust = 0, fontface = "bold", size = pp_type$label / .pt, family = pp_font) +
+  geom_text(data = leg_labels, aes(x = 10.1, y = y - 0.35, label = count),
+            hjust = 0, size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  scale_fill_manual(values = leg_colors, guide = "none") +
+  scale_colour_manual(values = c(leg_colors[c("Republican", "Democratic")],
+                                 "Split or nonpartisan" = pp_colors[["ink_soft"]]), guide = "none") +
+  scale_x_continuous(limits = c(-0.5, 17.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(-0.5, 9.5), expand = c(0, 0)) +
+  coord_equal() +
+  labs(title = "Who controlled the legislature",
+       subtitle = "Each square = 1% of state-years, 2017–2026") +
+  theme_waffle
+
+# Right: every enacted law, colored by who controlled the legislature the year it was signed.
+# Light tint = ICNL "enacted with improvements" (amended to remove restrictions)
+law_tiles <- pl %>%
+  mutate(group    = factor(legislature, levels = c("Republican", "Democratic")),
+         improved = status == "enacted with improvements") %>%
+  arrange(group, improved) %>%
+  bind_cols(waffle_grid(n_laws, 10)) %>%
+  mutate(fill = if_else(improved, light(leg_colors[as.character(group)]),
+                        leg_colors[as.character(group)]))
+
+or_tile <- law_tiles %>% filter(group == "Democratic")
+y_top   <- max(law_tiles$y)
+
+p_laws <- ggplot(law_tiles, aes(x, y)) +
+  geom_tile(aes(fill = fill), width = 0.9, height = 0.9) +
+  scale_fill_identity() +
+  annotate("text", x = 10.1, y = y_top + 0.3, hjust = 0, vjust = 1, fontface = "bold",
+           label = sprintf("%d of %d passed a\nRepublican legislature", n_r_leg, n_laws),
+           size = pp_type$label / .pt, lineheight = 0.95, family = pp_font,
+           colour = pp_party[["Republican"]]) +
+  annotate("text", x = 10.1, y = or_tile$y, hjust = 0, fontface = "bold",
+           label = sprintf("1 passed a Democratic one:\n%s %s, amended", or_tile$state, or_tile$bill),
+           size = pp_type$label / .pt, lineheight = 0.95, family = pp_font,
+           colour = pp_party[["Democrat"]]) +
+  # Key for the tint
+  annotate("tile", x = 0.15, y = -1.6, width = 0.7, height = 0.7, fill = light(pp_party[["Republican"]])) +
+  annotate("text", x = 0.8, y = -1.6, hjust = 0, label = "light = amended to remove restrictions (\"enacted with improvements\")",
+           size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  annotate("tile", x = 0.15, y = -2.6, width = 0.7, height = 0.7, fill = pp_party[["Republican"]]) +
+  annotate("text", x = 0.8, y = -2.6, hjust = 0, label = "full color = enacted as written",
+           size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  scale_x_continuous(limits = c(-0.5, 17.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(y_top - 9.5, y_top + 0.5), expand = c(0, 0)) +   # same height as the 10-row grid
+  coord_equal() +
+  labs(title = "Who passed the anti-protest laws",
+       subtitle = sprintf("Each square = 1 of %d laws enacted, %d–%d", n_laws,
+                          min(pl$law_year), max(pl$law_year))) +
+  theme_waffle
+
+(p_leg | plot_spacer() | p_laws) +
+  plot_layout(widths = c(17, 0.6, 17)) +
+  plot_annotation(
+    title = "Anti-Protest Laws Come From Republican Legislatures",
+    subtitle = sprintf("Republicans held %d%% of state legislatures but passed %d of the %d laws.",
+                       pct_r_leg, n_r_leg, n_laws),
+    caption = paste0("Party control: Ballotpedia, State government trifectas, matched to the year each law was signed. ",
+                     "Laws: ICNL US Protest Law Tracker.\n",
+                     "Sources: Ballotpedia; ICNL."),
+    theme = theme_project())
+```
+:::
+
+:::::
+
+## Case Study: Minnesota
+
+```{r case-data}
+#| include: false
+library(patchwork)
+library(ggiraph)   # hover tooltips on the scatterplot
+
+# ---- Minnesota (from r_visualization_2.Rmd)
+states <- a$states_lean
+mn <- states %>% filter(state == "MN")
+n_majority_left <- sum(states$left_share > 0.5)
+
+valence_order <- c("other/neither", "right wing", "left wing")
+mn_valence <- a$mn_valence_n %>%
+  mutate(valence = factor(valence, levels = valence_order),
+         share   = n / sum(n),
+         squares = floor(share * 100),
+         rem     = share * 100 - squares) %>%
+  arrange(desc(rem)) %>%
+  mutate(squares = squares + (row_number() <= 100 - sum(squares))) %>%
+  arrange(valence)
+n_events_mn <- sum(mn_valence$n)
+left_n  <- mn_valence$n[mn_valence$valence == "left wing"]
+right_n <- mn_valence$n[mn_valence$valence == "right wing"]
+
+mn_bills  <- a$mn_bills
+n_bills   <- nrow(mn_bills)
+n_r       <- sum(mn_bills$sponsor_party == "R")
+n_enacted <- sum(mn_bills$status == "enacted")
+```
+
+:::::{.cr-section}
+
+But who writes these bills? Minnesota's legislators introduced `r mn$bills` anti-protest bills,which is the most of all states. Its mix of protest political alignment is typical. `r round(100 * mn$left_share)`% of events were coded left-wing, close to the middle of other states. @cr-mn
+
+The volume of bills isn't explained by an unusually left-leaning protest scene compared to the national trends. @cr-mn
+
+So who is protesting in Minnesota and who writes the bills against them? Left-wing events outnumber right-wing events about `r round(left_n / right_n)` to 1. @cr-mn-waffle
+
+All of the `r n_bills` bills had a Republican chief author, even though `r if (n_enacted == 0) "none" else n_enacted` became law. @cr-mn-waffle
+
+:::{#cr-mn}
+```{r}
+#| fig-width: 8
+#| fig-height: 5.2
+label_states <- states %>% filter(bills >= 15, state != "MN")
+
+# Hover text for every state, e.g. "MN: 54% left-wing, 25 bills"
+states <- states %>%
+  mutate(tip = sprintf("%s: %.0f%% left-wing, %d bill%s", state, 100 * left_share, bills,
+                       if_else(bills == 1, "", "s")))
+mn <- states %>% filter(state == "MN")
+
+p_mn <- ggplot(states, aes(left_share, bills)) +
+  geom_vline(xintercept = 0.5, colour = pp_colors[["rule_gray"]], linewidth = 0.6) +
+  annotate("text", x = 0.505, y = 28, hjust = 0, vjust = 1,
+           label = "Half of events\nleft-wing", lineheight = 0.9,
+           size = pp_type$annotation / .pt, fontface = "italic",
+           family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  # _interactive versions of the geoms: tooltip = hover text, data_id = what highlights together
+  geom_point_interactive(aes(tooltip = tip, data_id = state),
+                         colour = pp_colors[["context_gray"]], size = 2.4) +
+  geom_text(data = label_states, aes(label = state), nudge_x = 0.012, hjust = 0,
+            size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  # Minnesota highlighted with a direct label
+  geom_point_interactive(data = mn, aes(tooltip = tip, data_id = state),
+                         colour = pp_colors[["ink"]], size = 3.4) +
+  geom_text(data = mn, aes(label = sprintf("MN: %.0f%% left-wing, %d bills", 100 * left_share, bills)),
+            nudge_x = -0.015, hjust = 1, fontface = "bold",
+            size = pp_type$label / .pt, family = pp_font, colour = pp_colors[["ink"]]) +
+  scale_x_continuous(labels = label_percent(accuracy = 1),
+                     limits = c(0.2, 0.82), breaks = seq(0.2, 0.8, 0.1)) +
+  scale_y_continuous(limits = c(0, 28), breaks = seq(0, 25, 5), expand = c(0, 0.5)) +
+  labs(title = "Minnesota has the most anti-protest bills of any state",
+       subtitle = sprintf("Its protest mix is typical: a slight majority left-wing, like %d of 50 states. Each point is one state.",
+                          n_majority_left),
+       x = "Proportion of protests coded left-wing",
+       y = "Anti-protest bills introduced",
+       caption = paste0("Left-wing proportion: in-person events coded left-wing by CCC, January 2017 to May 2026,\n",
+                        "Bills: ICNL US Protest Law Tracker, introduced or enacted.")) +
+  theme_project()
+
+# girafe() turns the ggplot into an interactive SVG, same size as the static version
+girafe(ggobj = p_mn, width_svg = 8, height_svg = 5.2,
+       fonts = list(sans = pp_font),
+       options = list(
+         opts_tooltip(css = paste0("background:", pp_colors[["paper"]], ";color:", pp_colors[["ink"]],
+                                   ";border:1px solid ", pp_colors[["ink_soft"]],
+                                   ";border-radius:4px;padding:4px 8px;font-family:'Source Sans 3',Arial,sans-serif;",
+                                   "font-size:15px;font-weight:600;"),
+                      offx = 12, offy = -28, use_fill = FALSE),
+         opts_hover(css = paste0("fill:", pp_colors[["ink"]], ";stroke:", pp_colors[["paper"]],
+                                 ";stroke-width:1.5px;r:6px;cursor:pointer;")),
+         opts_toolbar(saveaspng = FALSE, hidden = c("selection", "zoom", "misc")),
+         opts_selection(type = "none"),
+         opts_sizing(rescale = TRUE)))
+```
+:::
+
+:::{#cr-mn-waffle}
+```{r}
+#| fig-width: 10
+#| fig-height: 5.2
+# Fill grid cells row by row from the top-left
+waffle_grid <- function(n, ncol) {
+  tibble(idx = seq_len(n) - 1,
+         x   = idx %% ncol,
+         y   = (ceiling(n / ncol) - 1) - idx %/% ncol)
+}
+
+theme_waffle <- theme_project() +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        panel.grid = element_blank(), panel.grid.major.y = element_blank(),
+        plot.title = element_text(size = pp_type$subtitle, face = "bold"),
+        plot.subtitle = element_text(size = pp_type$axis, margin = margin(b = 8)))
+
+# Protest valence
+protest_tiles <- waffle_grid(100, 10) %>%
+  mutate(valence = rep(mn_valence$valence, mn_valence$squares))
+
+protest_labels <- protest_tiles %>%
+  group_by(valence) %>%
+  summarise(y = mean(y)) %>%
+  left_join(mn_valence, by = "valence") %>%
+  mutate(pct   = sprintf("%d%% %s", squares,
+                         recode(valence, "left wing" = "left-wing", "right wing" = "right-wing",
+                                "other/neither" = "other / neither")),
+         count = sprintf("%s events", comma(n)))
+
+p_protest <- ggplot(protest_tiles, aes(x, y)) +
+  geom_tile(aes(fill = valence), width = 0.9, height = 0.9) +
+  # Direct labels in the series color replace a legend
+  geom_text(data = protest_labels, aes(x = 10.1, y = y + 0.25, label = pct, colour = valence),
+            hjust = 0, fontface = "bold", size = pp_type$label / .pt, family = pp_font) +
+  geom_text(data = protest_labels, aes(x = 10.1, y = y - 0.35, label = count),
+            hjust = 0, size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  scale_fill_manual(values = pp_valence, guide = "none") +
+  scale_colour_manual(values = c(pp_valence[c("left wing", "right wing")],
+                                 "other/neither" = pp_colors[["ink_soft"]]), guide = "none") +
+  scale_x_continuous(limits = c(-0.5, 15.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(-0.5, 9.5), expand = c(0, 0)) +
+  coord_equal() +
+  labs(title = "Who protests: proportion of events",
+       subtitle = sprintf("Each square = 1%% of %s in-person protest events", comma(n_events_mn))) +
+  theme_waffle
+
+# Bill sponsor party
+bill_tiles <- waffle_grid(n_bills, 5) %>%
+  bind_cols(mn_bills %>% select(sponsor_party, status)) %>%
+  mutate(x = 2 * x + 0.5, y = 2 * y + 0.5,
+         party = recode(sponsor_party, R = "Republican", DFL = "Democrat"),
+         fill  = if_else(status == "enacted", pp_party[party],
+                         pp_party_light[paste(party, "(not enacted)")]))
+
+p_bills <- ggplot(bill_tiles, aes(x, y)) +
+  geom_tile(aes(fill = fill), width = 1.8, height = 1.8) +
+  scale_fill_identity() +
+  annotate("text", x = 10.1, y = 7.4, hjust = 0, fontface = "bold",
+           label = sprintf("%d of %d had a\nRepublican chief author", n_r, n_bills),
+           size = pp_type$label / .pt, lineheight = 0.95, family = pp_font,
+           colour = pp_party[["Republican"]]) +
+  annotate("text", x = 10.1, y = 4.2, hjust = 0, fontface = "bold",
+           label = sprintf("%d became law", n_enacted),
+           size = pp_type$label / .pt, family = pp_font, colour = pp_colors[["ink"]]) +
+  # Key for the tint
+  annotate("tile", x = 10.45, y = 2.6, width = 0.7, height = 0.7,
+           fill = pp_party_light[["Republican (not enacted)"]]) +
+  annotate("text", x = 11.1, y = 2.6, hjust = 0, label = "light = introduced, never enacted",
+           size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  annotate("tile", x = 10.45, y = 1.6, width = 0.7, height = 0.7, fill = pp_party[["Republican"]]) +
+  annotate("text", x = 11.1, y = 1.6, hjust = 0, label = "full color = enacted (none)",
+           size = pp_type$annotation / .pt, family = pp_font, colour = pp_colors[["ink_soft"]]) +
+  scale_x_continuous(limits = c(-0.5, 17.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(-0.5, 9.5), expand = c(0, 0)) +   # same height as the 10-row grid
+  coord_equal() +
+  labs(title = "Who wrote the anti-protest bills: number of bills",
+       subtitle = sprintf("Each square = 1 of %d bills introduced, %s–%s", n_bills,
+                          year(min(mn_bills$date_introduced)), year(max(mn_bills$date_introduced)))) +
+  theme_waffle
+
+(p_protest | plot_spacer() | p_bills) +
+  plot_layout(widths = c(16, 0.6, 18)) +
+  plot_annotation(
+    title = "Most Minnesota Protests Lean Left",
+    subtitle = sprintf("All anti-protesting bills came from a Republican, none of the %d bills became law.",
+                       round(left_n / right_n), n_bills),
+    caption = paste0("Protest: in-person events in Minnesota, ", format(a$mn_dates[1], "%B %Y"), " to ",
+                     format(a$mn_dates[2], "%B %Y"), ", by CCC valence coding.\n",
+                     "Bills: ICNL US Protest Law Tracker; chief author = first legislator listed on the bill; square color = chief author's party.\n",
+                     "Sources: CCC; ICNL; MN Revisor of Statutes; MN Legislative Reference Library."),
+    theme = theme_project())
+```
+:::
+
+:::::
+
+## TBD: Call to Action
+
+Insert very profound + compelling final state to inspire the hearts and minds of the nation... details to come.
+
+## Explore the Trends
+
+See state and county level trends in protest events and anti-protesting laws through the years. Click a state to see its counties and its laws in according to ICNL, find the `r num$n_rising` counties where protest is rising faster than the national rate (+`r num$nat_pct`%).
+
+::: {.column-screen-inset}
+<iframe class="interactive" src="interactive_embed.html" title="Interactive map of protest rates and anti-protest laws by state and county" loading="lazy"></iframe>
+:::
+
+<p class="map-note"><a href="interactive_embed.html" target="_blank" rel="noopener">Open the map in its own tab</a></p>
+
+```{=html}
+<script>
+// Grow the frame to fit the map, so it never scrolls inside the page.
+// Works because the article and the map come from the same site.
+document.querySelectorAll("iframe.interactive").forEach(function (f) {
+  function fit() {
+    // Measure the content, not the window, so the frame can shrink as well as grow
+    try { f.style.height = Math.ceil(f.contentDocument.body.getBoundingClientRect().height) + "px"; } catch (e) {}
+  }
+  f.addEventListener("load", function () {
+    fit();
+    new ResizeObserver(fit).observe(f.contentDocument.body);
+  });
+});
+</script>
+```
+
+## Sources {.notes}
+
+Protest event data comes from the Crowd Counting Consortium (in-person events with a reported location, January 2017 to May 2026). CCC relies on news and public reports, so rural and non-English-speaking communities are likely undercounted. Law information comes from the ICNL US Protest Law Tracker (state bills since 2017). Population is from the 2020 American Community Survey 5-year estimates. State party control by year is from Ballotpedia's state government trifectas list; it describes which party held each chamber and the governor's office, not who sponsored each bill. Note that this is not legal advice.

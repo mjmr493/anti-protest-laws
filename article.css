@@ -1,0 +1,189 @@
+/* =============================================================================
+   Article styles
+   One page frame, one left edge, one type scale. Colors come from theme_project.R.
+   ========================================================================== */
+
+/* ---- Fonts (Source Sans 3, SIL Open Font License; see fonts/) ------------- */
+@font-face { font-family: 'Source Sans 3'; font-weight: 400; src: url(fonts/source_sans_3/static/SourceSans3-Regular.ttf) format('truetype'); }
+@font-face { font-family: 'Source Sans 3'; font-weight: 700; src: url(fonts/source_sans_3/static/SourceSans3-Bold.ttf) format('truetype'); }
+@font-face { font-family: 'Source Sans 3'; font-weight: 400; font-style: italic; src: url(fonts/source_sans_3/static/SourceSans3-Italic.ttf) format('truetype'); }
+
+/* ---- Design tokens ---------------------------------------------------------- */
+:root {
+  /* theme_project.R: pp_colors */
+  --ink:        #1E1E24;
+  --ink-soft:   #4A4A52;
+  --paper:      #FFFFFF;
+  --rule-gray:  #E4E4E4;
+  --mobilize:   #006098;   /* protest blue: links */
+
+  /* Base size grows gently with the window: 16px on a laptop, about 19px at 1920px */
+  --bs-root-font-size: clamp(16px, calc(10px + 0.45vw), 20px);   /* Bootstrap reads this */
+
+  /* The page frame */
+  --page-max: 75rem;                       /* widest the content gets (about 1200-1500px) */
+  --gutter:   clamp(1.25rem, 4vw, 3.5rem); /* outer margin on each side */
+  --measure:  40rem;                       /* comfortable line length for body text */
+  --col-gap:  clamp(1.5rem, 3vw, 3.5rem);  /* space between scrolly text and chart */
+}
+
+/* ---- The page frame -----------------------------------------------------------
+   Quarto places content on a named grid. Every named line is put on the edges of
+   one centered container, so "body", "page" and "screen" content all line up.
+   Each ## section is placed inside that container and repeats the grid without
+   the outer gutters, so nothing is indented twice. */
+#quarto-document-content.page-columns {
+  grid-template-columns:
+    minmax(var(--gutter), 1fr)
+    [screen-start screen-start-inset page-start page-start-inset body-start-outset body-start body-content-start]
+      minmax(0, var(--page-max))
+    [body-content-end body-end body-end-outset page-end-inset page-end screen-end-inset screen-end]
+    minmax(var(--gutter), 1fr);
+}
+#quarto-document-content .page-columns {
+  grid-template-columns:
+    [screen-start screen-start-inset page-start page-start-inset body-start-outset body-start body-content-start]
+      minmax(0, 1fr)
+    [body-content-end body-end body-end-outset page-end-inset page-end screen-end-inset screen-end];
+}
+
+/* Quarto's own title block is replaced by .article-header (Closeread ignores
+   title-block-style), so hide it. */
+#title-block-header { display: none; }
+
+/* ---- Type ------------------------------------------------------------------ */
+body {
+  font-family: 'Source Sans 3', Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.55;
+}
+h1, h2, h3 { font-family: inherit; color: var(--ink); font-weight: 700; }
+
+/* Body text keeps a readable line length; headings and rules span the frame */
+#quarto-document-content p,
+#quarto-document-content ul,
+#quarto-document-content ol { max-width: var(--measure); }
+
+a { color: var(--mobilize); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+a:hover { color: var(--ink); }
+
+/* ---- Header ------------------------------------------------------------------ */
+.article-header {
+  padding-block: clamp(2.5rem, 7vh, 5rem) 1.5rem;
+  border-bottom: 1px solid var(--rule-gray);
+  margin-bottom: 2.5rem;
+}
+.article-header h1 {
+  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.1rem);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  max-width: 20em;
+  margin: 0 0 0.9rem;
+}
+.article-header .deck {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  margin: 0 0 1.5rem;
+}
+.article-header .byline {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin: 0;
+}
+.article-header .byline b { color: var(--ink); }
+
+/* Intro paragraphs read slightly larger, like a standfirst */
+.lede p { font-size: 1.1rem; }
+
+/* ---- Sections -------------------------------------------------------------------
+   A thin rule across the full frame above each heading ties text-only sections
+   and chart sections into the same structure. */
+#quarto-document-content h2 {
+  font-size: 1.55rem;
+  line-height: 1.2;
+  margin-top: 4.5rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--ink);
+  border-bottom: 0;
+  margin-bottom: 1rem;
+}
+
+/* ---- Scrolly sections (Closeread) ----------------------------------------------
+   The section fills the frame: text on the frame's left edge, chart on its right edge. */
+@media (min-width: 576px) {   /* below this, Closeread stacks text over the chart */
+  .cr-section.sidebar-left {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    column-gap: var(--col-gap);
+  }
+}
+.cr-section .narrative-col .trigger { padding-inline: 0; }
+.cr-section.sidebar-left .narrative-col .narrative { padding: 0; }
+.cr-section .narrative-col {
+  font-size: 1.08rem;
+  line-height: 1.55;
+}
+
+/* Charts fill the chart column, so every chart ends on the frame's right edge.
+   On a short screen a chart is capped at the screen height and pinned left,
+   so its title still lines up with the column. */
+.cr-section .sticky-col .sticky-col-stack .sticky { width: 100%; }
+.cr-section .sticky img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 92svh;
+  object-fit: contain;
+  object-position: left center;
+}
+#quarto-document-content .cr-section .sticky figure,
+#quarto-document-content .cr-section .sticky p { margin: 0; max-width: none; }   /* not body text */
+
+/* Interactive (ggiraph) charts fill the column the same way */
+.cr-section .sticky .girafe { width: 100% !important; height: auto !important; }
+
+/* Closeread stacks every chart of a section in one spot and fades out the inactive ones.
+   Faded charts still sit on top and would catch the mouse, so let hovers pass through them. */
+.cr-section .sticky:not(.cr-active) { pointer-events: none; }
+.cr-section .sticky.cr-active { z-index: 1; }
+
+/* Phones: Closeread lays the text over the chart. Use a white card with a rule
+   instead of its default slate box. */
+@media (max-width: 575.98px) {
+  .cr-section .narrative-col .narrative {
+    background-color: rgba(255, 255, 255, 0.96) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--rule-gray);
+    border-left: 3px solid var(--ink);
+    border-radius: 2px !important;
+    padding: 0.75em 0.9em !important;
+    box-shadow: 0 1px 6px rgba(30, 30, 36, 0.08);
+  }
+  .cr-section .narrative-col { width: 100%; }
+}
+
+/* ---- Embedded interactive map ---------------------------------------------------
+   Spans the frame. Its height is a starting value; a script in index.qmd
+   resizes the frame to fit the map as it changes. */
+iframe.interactive {
+  display: block;
+  width: 100%;
+  height: 1150px;
+  border: 0;
+  margin-top: 0.5rem;
+}
+.map-note {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-top: 0.5rem;
+}
+
+/* ---- Notes and sources: set like a report's endnotes ------------------------------ */
+/* (Quarto puts the class on both the section and its heading, so scope to the section) */
+section.notes p {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+section.notes { padding-bottom: 4rem; }

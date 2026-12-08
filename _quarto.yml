@@ -1,0 +1,10 @@
+project:
+  type: default
+  output-dir: docs          # GitHub Pages serves this folder
+  render:
+    - index.qmd
+  resources:
+    - interactive_embed.html           # built by make_embed.R; copied into docs/ for the iframe
+    - fonts/source_sans_3/static/*.ttf
+    - fonts/source_sans_3/OFL.txt      # the font's license must travel with it
+    - .nojekyll                         # stops GitHub Pages from hiding _extensions/
